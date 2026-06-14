@@ -1,0 +1,16 @@
+{
+  "name": "SGRK — Speciālā Glābšanas Reakcijas Komanda",
+  "short_name": "SGRK",
+  "description": "SGRK search & rescue member platform. So Others May Live.",
+  "lang": "lv",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0B1F4B",
+  "background_color": "#0B1F4B",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

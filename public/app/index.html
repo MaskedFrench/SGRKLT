@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"/>
+<meta name="theme-color" content="#0A1430"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="icon" type="image/svg+xml" href="icon.svg"/>
+<link rel="apple-touch-icon" href="icon.svg"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="SGRK Field"/>
+<title>SGRK Field</title>
+<style>
+:root{
+  --bg:#0A1430; --panel:#101C3E; --panel-2:#0D1836; --line:rgba(200,168,75,.22); --line-2:rgba(255,255,255,.08);
+  --gold:#C8A84B; --gold-soft:rgba(200,168,75,.14); --crimson:#A8273E; --crimson-deep:#7E1A2B;
+  --teal:#2BA08F; --ink:#E9EEF8; --mute:#8FA0C0; --mute-2:#5F7095;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  --shadow:0 18px 50px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none;user-select:none}
+input,select,textarea{user-select:text}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:var(--gold);text-decoration:none}
+svg{display:block}
+.i svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- classification strip + app bar ---------- */
+#strip{position:fixed;top:0;left:0;right:0;z-index:60;background:var(--gold);color:#0A1430;
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;font-weight:700;
+  text-align:center;padding:calc(var(--sat) + 3px) 8px 3px}
+#bar{position:fixed;left:0;right:0;z-index:55;top:calc(var(--sat) + 18px);
+  display:flex;align-items:center;gap:12px;padding:10px 16px;
+  background:linear-gradient(180deg,rgba(10,20,48,.96),rgba(10,20,48,.86));backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line)}
+#bar .crest{width:34px;height:34px;flex:0 0 auto}
+#bar .ttl{flex:1;min-width:0}
+#bar .ttl b{display:block;font-size:16px;letter-spacing:.02em}
+#bar .ttl span{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar .live{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;color:var(--mute)}
+#bar .live .d{width:7px;height:7px;border-radius:50%;background:var(--mute-2)}
+#bar .live.on{color:var(--teal)} #bar .live.on .d{background:var(--teal);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ---------- main scroll area ---------- */
+#view{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:calc(var(--sat) + 86px) 16px calc(var(--sab) + 96px)}
+.htitle{font-size:26px;font-weight:800;letter-spacing:-.01em;margin:6px 0 2px}
+.hsub{color:var(--mute);font-size:13.5px;margin-bottom:18px}
+.sec{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);
+  display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+.card{background:var(--panel);border:1px solid var(--line-2);border-radius:14px;padding:16px;margin-bottom:12px}
+.card.gold{border-color:var(--line)}
+.row{display:flex;align-items:center;gap:12px}
+.row .grow{flex:1;min-width:0}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line-2);border-left:3px solid var(--gold);border-radius:12px;padding:13px 14px}
+.kpi .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.kpi .v{font-size:24px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:12px;color:var(--mute);margin-top:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;border-radius:20px;padding:4px 11px}
+.pill .d{width:7px;height:7px;border-radius:50%;background:currentColor}
+.p-ok{background:rgba(43,160,143,.16);color:var(--teal)}
+.p-warn{background:rgba(200,168,75,.16);color:var(--gold)}
+.p-bad{background:rgba(168,39,62,.18);color:#ff8aa0}
+.p-dim{background:rgba(255,255,255,.07);color:var(--mute)}
+.list{display:grid;gap:10px}
+.item{background:var(--panel);border:1px solid var(--line-2);border-radius:13px;padding:14px;display:flex;gap:12px;align-items:center}
+.item:active{background:var(--panel-2)}
+.item .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--gold-soft);color:var(--gold);flex:0 0 auto}
+.item .bd{flex:1;min-width:0}
+.item .bd b{display:block;font-size:14.5px}
+.item .bd span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .tr{text-align:right;flex:0 0 auto}
+.empty{text-align:center;color:var(--mute);padding:30px 10px;font-size:13.5px}
+.empty .i{display:inline-block;margin-bottom:8px;color:var(--mute-2)}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:800;font-size:14.5px;
+  border-radius:12px;padding:14px;width:100%;letter-spacing:.02em}
+.btn:active{transform:scale(.985)}
+.b-gold{background:var(--gold);color:#0A1430}
+.b-line{border:1.5px solid var(--line);color:var(--gold);background:transparent}
+.b-ghost{border:1.5px solid var(--line-2);color:var(--ink);background:transparent}
+.b-teal{background:var(--teal);color:#04211c}
+.b-red{background:var(--crimson);color:#fff}
+.b-sm{padding:10px 14px;width:auto;font-size:13px;border-radius:10px}
+.btnrow{display:flex;gap:10px}
+.btnrow .btn{flex:1}
+.note{display:flex;gap:10px;background:var(--panel-2);border:1px dashed var(--line);border-radius:12px;padding:12px;color:var(--mute);font-size:12.5px}
+.note .i{color:var(--gold);flex:0 0 auto;margin-top:1px}
+.seg{display:flex;border:1.5px solid var(--line-2);border-radius:12px;overflow:hidden;background:var(--panel-2)}
+.seg button{flex:1;padding:11px 6px;font-size:12px;font-weight:700;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:6px;border-right:1px solid var(--line-2)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--gold);color:#0A1430}
+.seg .rd{width:8px;height:8px;border-radius:50%}
+.rd-ready{background:var(--teal)}.rd-oncall{background:var(--gold)}.rd-away{background:var(--mute-2)}
+.seg button.on .rd{background:#0A1430}
+.field{margin-bottom:14px}
+.field label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-bottom:7px}
+.field input,.field select,.field textarea{width:100%;background:var(--panel-2);border:1.5px solid var(--line-2);border-radius:11px;
+  color:var(--ink);padding:13px 14px;font-size:16px;outline:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--gold)}
+.field .hint{font-size:11.5px;color:var(--mute-2);margin-top:6px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.divider{height:1px;background:var(--line-2);margin:14px 0}
+
+/* ---------- bottom tab bar ---------- */
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;align-items:flex-end;
+  background:linear-gradient(0deg,rgba(8,14,34,.98),rgba(8,14,34,.92));backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);padding:8px 6px calc(var(--sab) + 8px)}
+#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--mute-2);
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;padding:4px 0}
+#tabs button .i svg{width:22px;height:22px}
+#tabs button.on{color:var(--gold)}
+#tabs .pgr{flex:1.15;margin-top:-26px}
+#tabs .pgr .ring{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;margin:0 auto;
+  background:radial-gradient(circle at 35% 30%,#16264f,#0C1738);border:2px solid var(--gold);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#tabs .pgr.on .ring{background:var(--gold)} #tabs .pgr.on .ring .i{color:#0A1430}
+#tabs .pgr .ring .i svg{width:26px;height:26px}
+
+/* ---------- sheets (bottom modals) ---------- */
+#sheetBg{position:fixed;inset:0;z-index:80;background:rgba(4,8,20,.7);backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:.22s}
+#sheetBg.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:81;background:var(--panel);
+  border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;max-height:88vh;display:flex;flex-direction:column;
+  transform:translateY(105%);transition:.26s cubic-bezier(.3,.9,.3,1)}
+#sheet.on{transform:translateY(0)}
+#sheet .grab{width:42px;height:4px;border-radius:3px;background:var(--line);margin:10px auto 4px;flex:0 0 auto}
+#sheet .sh-head{display:flex;align-items:center;gap:10px;padding:8px 18px 12px;border-bottom:1px solid var(--line-2);flex:0 0 auto}
+#sheet .sh-head b{flex:1;font-size:16px}
+#sheet .sh-head .x{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--mute);background:var(--panel-2)}
+#sheet .sh-body{padding:16px 18px calc(var(--sab) + 18px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+/* ---------- toast ---------- */
+#toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + 104px);z-index:90;background:var(--ink);color:#0A1430;
+  border-radius:12px;padding:13px 16px;font-size:13.5px;font-weight:700;box-shadow:var(--shadow);
+  transform:translateY(20px);opacity:0;pointer-events:none;transition:.25s;text-align:center}
+#toast.on{transform:none;opacity:1}
+
+/* ---------- PAGER overlay ---------- */
+#pgOv{position:fixed;inset:0;z-index:100;display:none;background:rgba(4,8,20,.94);overflow:auto}
+#pgOv.on{display:grid;place-items:center;padding:18px}
+.pg-card{width:100%;max-width:480px;border-radius:18px;background:var(--panel);border:1px solid var(--line);overflow:hidden;box-shadow:var(--shadow)}
+.pg-band{padding:calc(var(--sat) + 12px) 20px 12px;display:flex;align-items:center;gap:10px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:800}
+.pg-routine .pg-band{background:#1A2A55}
+.pg-priority .pg-band{background:var(--gold);color:#0A1430}
+.pg-emergency .pg-band{background:var(--crimson);animation:pgFlash .9s steps(2,end) infinite}
+@keyframes pgFlash{50%{filter:brightness(1.85)}}
+.pg-body{padding:20px}
+.pg-body h2{font-size:21px;line-height:1.25;margin-bottom:8px}
+.pg-meta{display:flex;flex-wrap:wrap;gap:7px 16px;color:var(--mute);font-size:13px}
+.pg-meta span{display:inline-flex;align-items:center;gap:6px}
+.pg-meta .i svg{width:14px;height:14px}
+.pg-msg{margin-top:14px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:11px;padding:12px;font-size:14px}
+.pg-eta{margin-top:16px}
+.pg-eta .lbl{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line-2);border-radius:20px;padding:8px 15px;font-weight:800;font-size:13px;color:var(--ink)}
+.chip.on{background:var(--gold);border-color:var(--gold);color:#0A1430}
+.pg-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.pg-sub{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--mute);font-size:12px}
+.pg-mute{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}
+/* status pills for board */
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:11.5px;padding:4px 10px;border-radius:20px}
+.st.pend{background:rgba(255,255,255,.08);color:var(--mute)}
+.st.seen{background:rgba(200,168,75,.16);color:var(--gold)}
+.st.resp{background:rgba(43,160,143,.18);color:var(--teal)}
+.st.unav{background:rgba(168,39,62,.18);color:#ff8aa0}
+.duty{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;color:var(--teal)}
+.duty.off{color:var(--mute-2)} .duty .d{width:6px;height:6px;border-radius:50%;background:currentColor}
+.tgt{border:1.5px solid var(--line-2);border-radius:12px;padding:12px;display:flex;gap:11px;align-items:flex-start;margin-bottom:9px}
+.tgt input{width:auto;margin-top:3px}
+.tgt.on{border-color:var(--gold);background:var(--gold-soft)}
+.tgt b{display:block;font-size:14px}.tgt span{font-size:12px;color:var(--mute)}
+.picker{max-height:200px;overflow:auto;border:1px solid var(--line-2);border-radius:12px;padding:4px 12px;margin-top:10px}
+.picker label{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:13.5px}
+.picker label:last-child{border:0}
+.picker input{width:auto}
+.bars{display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:minmax(70px,110px) 1fr 34px;gap:9px;align-items:center;font-size:12.5px}
+.bar .tr{height:12px;border-radius:6px;background:var(--panel-2);border:1px solid var(--line-2);overflow:hidden}
+.bar .fl{height:100%;background:var(--gold);border-radius:6px;min-width:2px}
+.bar .n{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------- connect / login ---------- */
+.gate{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:
+  radial-gradient(900px 500px at 50% -10%,rgba(200,168,75,.12),transparent),var(--bg);overflow:auto}
+.gate .box{width:100%;max-width:400px}
+.gate .crest{width:84px;height:84px;margin:0 auto 16px}
+.gate h1{text-align:center;font-size:24px;letter-spacing:.04em}
+.gate .motto{text-align:center;font-family:var(--mono);font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);margin:6px 0 26px}
+.gate .card{padding:20px}
+.hide{display:none!important}
+@media(min-width:760px){ /* PC demo: phone frame */
+  body{background:#05080f}
+  #frame{position:fixed;inset:0;display:grid;place-items:center}
+  #phone{position:relative;width:402px;height:min(874px,94vh);border-radius:46px;border:10px solid #1a2233;
+    overflow:hidden;background:var(--bg);box-shadow:0 40px 120px rgba(0,0,0,.7)}
+  #phone .inner{position:absolute;inset:0}
+}
+</style>
+</head>
+<body>
+<div id="frame"><div id="phone"><div class="inner" id="phoneInner">
+  <div id="strip">SGRK · INTERNAL · SO OTHERS MAY LIVE</div>
+  <div id="bar" class="hide">
+    <svg class="crest" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0E1936" stroke="#C8A84B" stroke-width="14"/><path d="M256 96l118 40v106c0 82-50 138-118 163-68-25-118-81-118-163V136l118-40z" fill="none" stroke="#C8A84B" stroke-width="22" stroke-linejoin="round"/><path d="M256 172v120M204 232h104" stroke="#C8A84B" stroke-width="26" stroke-linecap="round"/></svg>
+    <div class="ttl"><b>SGRK Field</b><span id="barSub">—</span></div>
+    <div class="live" id="liveDot"><span class="d"></span><span id="liveTxt">OFFLINE</span></div>
+  </div>
+  <div id="gate" class="gate"></div>
+  <div id="view" class="hide"></div>
+  <div id="tabs" class="hide"></div>
+  <div id="sheetBg" onclick="closeSheet()"></div>
+  <div id="sheet"><div class="grab"></div><div class="sh-head"><b id="shTitle"></b><button class="x" onclick="closeSheet()">✕</button></div><div class="sh-body" id="shBody"></div></div>
+  <div id="toast"></div>
+  <div id="pgOv"></div>
+</div></div></div>
+<script>
+"use strict";
+/* ================= SGRK Field — mobile client =================
+   One client, two transports: live HTTPS API of the SGRK platform,
+   or a fully functional on-device demo. So Others May Live. */
+
+/* ---------- i18n ---------- */
+let LANG="en";
+const t=(en,lv)=>LANG==="lv"?lv:en;
+const esc=s=>(s==null?"":(""+s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- icons ---------- */
+const I={
+home:'<path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7h-6v7H5a2 2 0 0 1-2-2z"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
+bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+shield:'<path d="M12 2l8 3v6c0 5.6-3.4 9.4-8 11-4.6-1.6-8-5.4-8-11V5z"/>',
+check:'<path d="M20 6L9 17l-5-5"/>',
+x:'<path d="M18 6L6 18M6 6l12 12"/>',
+team:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',
+user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+pin:'<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+radio:'<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>',
+dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 7.07 4.24l.06.06a1.7 1.7 0 0 0 1.87.34h0A1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h0a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>',
+out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+chev:'<path d="M9 18l6-6-6-6"/>',
+medal:'<circle cx="12" cy="8" r="6"/><path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/>',
+key:'<path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L19 4m-3.5 3.5L18 10"/>',
+glb:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>',
+eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+};
+const ic=n=>'<span class="i"><svg viewBox="0 0 24 24">'+(I[n]||"")+"</svg></span>";
+
+/* ---------- config / storage ---------- */
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
+const ORIGIN_DEFAULT=(/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname))?location.origin:"https://www.sgrk.lv";
+let CFG=ls.get("sgrkField_cfg")||{server:ORIGIN_DEFAULT,lang:"en",mode:null};
+LANG=CFG.lang||"en";
+let TOKEN=ls.get("sgrkField_token")||null, ME=null;
+const DEMO=()=>CFG.mode==="demo";
+
+/* ---------- Capacitor native bridge (graceful web fallback) ---------- */
+const Cap=(window.Capacitor&&window.Capacitor.Plugins)||{};
+function haptic(pat){ try{ if(Cap.Haptics){Cap.Haptics.vibrate({duration:300});} else if(navigator.vibrate) navigator.vibrate(pat||[250,140,250]); }catch(e){} }
+async function nativeNotify(title,body,id){
+  try{
+    if(Cap.LocalNotifications){ await Cap.LocalNotifications.requestPermissions();
+      await Cap.LocalNotifications.schedule({notifications:[{id:id||Date.now()%100000,title,body,sound:"default"}]}); return; }
+    if("Notification" in window){ if(Notification.permission==="default") await Notification.requestPermission();
+      if(Notification.permission==="granted") new Notification(title,{body}); }
+  }catch(e){}
+}
+try{ if(Cap.StatusBar){ Cap.StatusBar.setStyle({style:"DARK"}); Cap.StatusBar.setBackgroundColor({color:"#0A1430"}); } }catch(e){}
+
+/* ---------- demo data (on-device) ---------- */
+function demoSeed(){
+  const now=Date.now(), iso=d=>new Date(d).toISOString();
+  const mk=(email,name,rank,phone,avail,ready,specs,staffRole)=>({id:email,email,name,
+    password:email==="admin"?"admin123":"demo1234",rank,phone,availability:avail,readiness:ready,
+    specialisms:specs||[],active:true,joinedAt:iso(now-86400000*(30+Math.floor(Math.random()*200))),
+    isStaff:!!staffRole,staffRole:staffRole||null,bio:"",location:"Rīga"});
+  return {
+    users:{
+      "admin":mk("admin","Site Administrator","—","+371 26 610 793","On-call 24/7","oncall",[],"admin"),
+      "jana@sgrk.lv":mk("jana@sgrk.lv","Jana Ozola","Glābšanas Speciālists","+371 20 111 222","Weekends","ready",["Rope Rescue","Wilderness First Aid"]),
+      "niks@sgrk.lv":mk("niks@sgrk.lv","Niks Bērziņš","Glābšanas Operators","+371 20 333 444","Weekdays","ready",["Drone Operations"]),
+      "elina@sgrk.lv":mk("elina@sgrk.lv","Elīna Kalniņa","Kandidāts","+371 20 555 666","Evenings","away",["K9 Handling"]),
+    },
+    ops:[{id:"o1",title:"Missing person — Ogre forest",status:"active",location:"Ogres novads",lat:56.816,lng:24.616,
+      startedAt:iso(now-3600e3*5),summary:"Search sectors A–C assigned. Drone unit airborne.",
+      log:[{entry:"Operation opened. Muster at FOB Ogre.",author:"Command",date:iso(now-3600e3*5)},
+           {entry:"Sector A cleared — negative.",author:"Jana Ozola",date:iso(now-3600e3*2)}],
+      responders:[{userId:"jana@sgrk.lv",name:"Jana Ozola",rank:"Glābšanas Speciālists",role:"team_lead"}]},
+      {id:"o2",title:"Flood watch — Daugava left bank",status:"standby",location:"Rīga, Torņakalns",lat:56.93,lng:24.07,
+      startedAt:iso(now-86400e3),summary:"Water level monitoring. No deployment yet.",log:[],responders:[]}],
+    trainings:[{id:"t1",title:"Rope Rescue Refresher",date:iso(now+86400e3*3),loc:"Riga Training Yard",dur:"4 h",cat:"Rope",cap:12,reg:["jana@sgrk.lv"]},
+      {id:"t2",title:"Night Navigation Exercise",date:iso(now+86400e3*9),loc:"Gauja NP",dur:"6 h",cat:"Field",cap:20,reg:[]},
+      {id:"t3",title:"First Responder Medical Block",date:iso(now+86400e3*16),loc:"HQ Classroom",dur:"8 h",cat:"Medical",cap:16,reg:[]}],
+    docs:[{id:"d1",title:"USAR Deployment SOP",cat:"SOP",dept:"command",meta:"PDF · draft",hasFile:false},
+      {id:"d2",title:"Internal Service & Disciplinary Code",cat:"Doctrine",dept:"command",meta:"PDF · 39 pp",hasFile:false},
+      {id:"d3",title:"Rank & Specialism Pathway",cat:"Training",dept:"training",meta:"Guide",hasFile:false}],
+    ann:[{id:"a1",title:"Monthly readiness drill scheduled",body:"All-member callout simulation is on the calendar. RSVP from Training.",author:"SGRK",date:iso(now-86400e3*2)},
+      {id:"a2",title:"Welcome to SGRK Field",body:"This app mirrors the member portal and receives pages in real time.",author:"SGRK",date:iso(now-86400e3*6)}],
+    callouts:[],pages:[],session:null};
+}
+let DB=null;
+function dbLoad(){ if(!DB){ DB=ls.get("sgrkField_demo")||demoSeed(); } return DB; }
+function dbSave(){ ls.set("sgrkField_demo",DB); }
+
+/* ---------- duty matcher (mirrors server) ---------- */
+function onDutyNow(m,when){
+  const d=when||new Date(); const r=m.readiness||"ready";
+  if(r==="away") return false; if(r==="oncall") return true;
+  const a=String(m.availability||"").toLowerCase(); const wd=d.getDay(), wk=(wd===0||wd===6);
+  if(a.includes("24/7")||a.includes("always")) return true;
+  if(a.includes("weekend")) return wk;
+  if(a.includes("weekday")) return !wk;
+  if(a.includes("evening")) return d.getHours()>=17;
+  if(a.includes("limited")) return false;
+  return true;
+}
+
+/* ---------- unified API (live server OR on-device demo) ---------- */
+async function api(path,opts){
+  if(DEMO()) return demoApi(path,opts||{});
+  const o=Object.assign({headers:{}},opts||{});
+  o.headers=Object.assign({"Content-Type":"application/json"},o.headers);
+  if(TOKEN) o.headers.Authorization="Bearer "+TOKEN;
+  const r=await fetch(CFG.server.replace(/\/$/,"")+path,o);
+  let d=null; try{ d=await r.json(); }catch(e){}
+  if(!r.ok) throw new Error((d&&d.error)||("Request failed ("+r.status+")"));
+  return d;
+}
+function demoUser(){ const db=dbLoad(); return db.session?db.users[db.session]:null; }
+function shapeMe(u){ return {id:u.id,name:u.name,email:u.email,isStaff:u.isStaff,staffRole:u.staffRole,
+  profile:{rank:u.rank,phone:u.phone,availability:u.availability,readiness:u.readiness,specialisms:u.specialisms,location:u.location,bio:u.bio}}; }
+async function demoApi(path,opts){
+  const db=dbLoad(); const body=opts.body?JSON.parse(opts.body):{}; const M=opts.method||"GET";
+  const u=demoUser(); const now=new Date().toISOString();
+  const need=()=>{ if(!u) throw new Error("Not authenticated."); };
+  const perm=()=>{ if(!u||!u.isStaff) throw new Error("Not allowed."); };
+  let m;
+  if(path==="/api/auth/login"&&M==="POST"){
+    const acc=Object.values(db.users).find(x=>x.email===body.email||x.id===body.email);
+    if(!acc||acc.password!==body.password) throw new Error(t("Incorrect login or password.","Nepareizs lietotājvārds vai parole."));
+    db.session=acc.id; dbSave(); return {token:"demo",user:shapeMe(acc)};
+  }
+  if(path==="/api/me"){ need(); return shapeMe(u); }
+  if(path==="/api/me/readiness"&&M==="PUT"){ need(); u.readiness=body.readiness; dbSave(); demoEmit("member"); return {ok:true}; }
+  if(path==="/api/me/profile"&&M==="PUT"){ need(); Object.assign(u,{phone:body.phone??u.phone,availability:body.availability??u.availability,location:body.location??u.location,bio:body.bio??u.bio}); dbSave(); demoEmit("member"); return {ok:true}; }
+  if(path==="/api/operations"){ need(); return db.ops.map(o=>({...o,responderCount:o.responders.length})); }
+  if((m=path.match(/^\/api\/operations\/(.+)$/))){ need(); return db.ops.find(o=>o.id===m[1]); }
+  if((m=path.match(/^\/api\/admin\/operations\/(.+)\/log$/))&&M==="POST"){ perm(); const o=db.ops.find(x=>x.id===m[1]);
+    o.log.unshift({entry:body.entry,author:u.name,date:now}); dbSave(); demoEmit("op"); return {ok:true}; }
+  if(path==="/api/trainings"){ need(); return db.trainings.map(s=>({...s,mine:s.reg.includes(u.id),booked:s.reg.length})); }
+  if((m=path.match(/^\/api\/registrations(?:\/(.+))?$/))){ need(); const id=m[1]||body.trainingId; const s=db.trainings.find(x=>x.id===id);
+    if(M==="POST"){ if(!s.reg.includes(u.id)) s.reg.push(u.id); } else { s.reg=s.reg.filter(x=>x!==u.id); }
+    dbSave(); demoEmit("training"); return {ok:true}; }
+  if(path==="/api/announcements"){ need(); return db.ann; }
+  if(path==="/api/documents"){ need(); return db.docs.map(d=>({id:d.id,title:d.title,category:d.cat,dept:d.dept,meta:d.meta,file_name:d.hasFile?d.fileName:"",file_size:d.fileSize||0})); }
+  if(path==="/api/admin/members"){ perm(); return Object.values(db.users).filter(x=>!x.isStaff).map(x=>({id:x.id,name:x.name,email:x.email,rank:x.rank,phone:x.phone,availability:x.availability,readiness:x.readiness,specialisms:x.specialisms,active:x.active,joinedAt:x.joinedAt})); }
+  if(path==="/api/callouts"){ need(); return db.callouts.map(c=>({...c,counts:coCount(c),myAnswer:(c.responses[u.id]||{}).answer||null})); }
+  if((m=path.match(/^\/api\/callouts\/(.+)\/respond$/))&&M==="POST"){ need(); const c=db.callouts.find(x=>x.id===m[1]);
+    if(!c||c.status!=="open") throw new Error(t("This callout is closed.","Šis izsaukums ir slēgts."));
+    c.responses[u.id]={answer:body.answer,at:now,name:u.name,rank:u.rank,phone:u.phone}; dbSave(); demoEmit("callout"); return {ok:true}; }
+  if(path==="/api/admin/callouts"&&M==="POST"){ perm();
+    db.callouts.unshift({id:"c"+Date.now(),title:body.title,message:body.message||"",level:body.level||"info",opId:body.opId||null,status:"open",createdBy:u.name,createdAt:now,responses:{}});
+    dbSave(); demoEmit("callout"); return {ok:true}; }
+  /* ---- pager ---- */
+  if(path==="/api/pages/inbox"){ need(); return db.pages.filter(p=>p.status==="open"&&p.targets[u.id]).map(p=>({...p,my:p.targets[u.id]})); }
+  if(path==="/api/admin/pages"&&M!=="POST"){ perm(); return db.pages.map(p=>({...p,counts:pgCount(p)})); }
+  if(path==="/api/admin/pages"&&M==="POST"){ perm();
+    let cands=Object.values(db.users).filter(x=>x.active);
+    if(body.mode==="duty") cands=cands.filter(x=>onDutyNow(x));
+    else if(body.mode==="specialism") cands=cands.filter(x=>(x.specialisms||[]).includes(body.spec));
+    else if(body.mode==="select") cands=cands.filter(x=>body.ids.includes(x.id));
+    if(!cands.length) throw new Error(t("No matching recipients — page not sent.","Nav atbilstošu saņēmēju — izsaukums nav nosūtīts."));
+    const targets={}; cands.forEach(x=>{ targets[x.id]={pagedAt:now,nudge:0,seenAt:null,ack:null,ackAt:null,eta:""}; });
+    const p={id:"p"+Date.now(),title:body.title,type:body.type,priority:body.priority,location:body.location||"",message:body.message||"",opId:body.opId||null,mode:body.mode,status:"open",nudge:0,createdBy:u.name,createdAt:now,targets};
+    db.pages.unshift(p); dbSave(); demoEmit("page"); return {...p,targets:cands.length}; }
+  if((m=path.match(/^\/api\/pages\/(.+)\/seen$/))&&M==="POST"){ need(); const p=db.pages.find(x=>x.id===m[1]);
+    if(p&&p.targets[u.id]&&!p.targets[u.id].seenAt){ p.targets[u.id].seenAt=now; dbSave(); demoEmit("page"); } return {ok:true}; }
+  if((m=path.match(/^\/api\/pages\/(.+)\/ack$/))&&M==="POST"){ need(); const p=db.pages.find(x=>x.id===m[1]);
+    if(!p) throw new Error("Page not found."); if(p.status!=="open") throw new Error(t("This page has been stood down.","Šis izsaukums ir atsaukts."));
+    const tg=p.targets[u.id]; if(!tg) throw new Error("You were not paged for this.");
+    tg.ack=body.ack; tg.ackAt=now; tg.eta=body.eta||""; if(!tg.seenAt) tg.seenAt=now;
+    if(body.ack==="responding"&&p.opId){ const o=db.ops.find(x=>x.id===p.opId);
+      if(o&&!o.responders.some(r=>r.userId===u.id)) o.responders.push({userId:u.id,name:u.name,rank:u.rank,role:"responder"}); }
+    dbSave(); demoEmit("page"); demoEmit("op"); return {ok:true}; }
+  if((m=path.match(/^\/api\/admin\/pages\/(.+)\/board$/))){ perm(); const p=db.pages.find(x=>x.id===m[1]);
+    return Object.keys(p.targets).map(k=>{ const tg=p.targets[k],x=db.users[k]||{};
+      return {name:x.name||k,rank:x.rank||"—",phone:x.phone||"",seenAt:tg.seenAt,ack:tg.ack,ackAt:tg.ackAt,eta:tg.eta}; }); }
+  if((m=path.match(/^\/api\/admin\/pages\/(.+)\/repage$/))&&M==="POST"){ perm(); const p=db.pages.find(x=>x.id===m[1]);
+    p.nudge++; let n=0; Object.values(p.targets).forEach(tg=>{ if(!tg.ack){ tg.nudge=p.nudge; tg.pagedAt=now; n++; } });
+    dbSave(); demoEmit("page"); return {ok:true,repaged:n}; }
+  if((m=path.match(/^\/api\/admin\/pages\/(.+)\/standdown$/))&&M==="POST"){ perm(); const p=db.pages.find(x=>x.id===m[1]);
+    p.status="stood_down"; p.closedAt=now; dbSave(); demoEmit("page"); return {ok:true}; }
+  throw new Error("Demo: unsupported "+M+" "+path);
+}
+function coCount(c){ let r=0,un=0; Object.values(c.responses||{}).forEach(x=>x.answer==="responding"?r++:un++); return {responding:r,unavailable:un}; }
+function pgCount(p){ const ks=Object.keys(p.targets||{}); let s=0,r=0,un=0;
+  ks.forEach(k=>{ const x=p.targets[k]; if(x.seenAt)s++; if(x.ack==="responding")r++; else if(x.ack==="unavailable")un++; });
+  return {targets:ks.length,seen:s,responding:r,unavailable:un}; }
+
+/* ---------- pager engine ---------- */
+let AC=null,ARMED=false,TT=null,PGC=null;const ALARMED=new Set();
+function armAudio(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
+  if(!AC)AC=new C();if(AC.state==="suspended")AC.resume();ARMED=true;return true;}catch(e){return false;}}
+document.addEventListener("pointerdown",function once(){armAudio();document.removeEventListener("pointerdown",once);});
+function beep(f,at,d,v){try{const o=AC.createOscillator(),g=AC.createGain();o.type="square";o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(v,at+.02);g.gain.exponentialRampToValueAtTime(.0001,at+d);
+  o.connect(g);g.connect(AC.destination);o.start(at);o.stop(at+d+.05);}catch(e){}}
+function tone(pri){quiet();if(!ARMED||!AC)return;const em=pri==="emergency",v=em?.5:.32;
+  const b=()=>{const n=AC.currentTime;if(em){beep(880,n,.28,v);beep(1245,n+.32,.28,v);beep(880,n+.64,.28,v);beep(1245,n+.96,.28,v);}
+  else{beep(850,n,.5,v);beep(1100,n+.55,.5,v);}};b();TT=setInterval(b,em?1600:2800);}
+function quiet(){if(TT){clearInterval(TT);TT=null;}}
+const PRI={routine:["Routine","Rutīnas"],priority:["Priority","Prioritārs"],emergency:["EMERGENCY","ĀRKĀRTAS"]};
+const TYPES=[["missing","Missing person","Pazudis cilvēks"],["technical","Technical rescue","Tehniskā glābšana"],["flood","Flood response","Plūdu reaģēšana"],["wildland","Wildland support","Meža atbalsts"],["medical","Medical assist","Medicīniskā palīdzība"],["hazmat","HAZMAT support","Bīstamo vielu atbalsts"],["logistics","Logistics","Loģistika"],["drill","Exercise / drill","Mācības"],["other","Other","Cits"]];
+const priL=k=>t(...(PRI[k]||PRI.routine));
+const typeL=k=>{const x=TYPES.find(p=>p[0]===k);return x?t(x[1],x[2]):k;};
+function when(ts){const d=new Date(ts);return d.toLocaleDateString(LANG==="lv"?"lv":"en",{day:"numeric",month:"short"})+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+function showAlarm(p){PGC=p;const o=document.getElementById("pgOv");
+  o.innerHTML=`<div class="pg-card pg-${p.priority}">
+   <div class="pg-band">${ic("bell")} ${priL(p.priority)} ${t("PAGE","IZSAUKUMS")} · SGRK</div>
+   <div class="pg-body"><h2>${esc(p.title)}</h2>
+    <div class="pg-meta"><span>${ic("target")} ${typeL(p.type)}</span>${p.location?`<span>${ic("pin")} ${esc(p.location)}</span>`:""}<span>${ic("clock")} ${when(p.createdAt)}</span></div>
+    ${p.message?`<div class="pg-msg">${esc(p.message)}</div>`:""}
+    ${p.opId?`<div class="pg-msg">${t("On RESPONDING you will be assigned to the linked operation.","Atbildot REAĢĒJU, tiksi norīkots saistītajā operācijā.")}</div>`:""}
+    <div class="pg-eta"><div class="lbl">${t("Estimated arrival","Paredzamā ierašanās")}</div>
+     <div class="chips" id="etaChips">${["5","10","15","30","60"].map(m=>`<button class="chip" onclick="pickEta(this,'${m}')">${m}′</button>`).join("")}</div></div>
+    <div class="pg-acts"><button class="btn b-teal" onclick="ack('${p.id}','responding')">${ic("check")} ${t("RESPONDING","REAĢĒJU")}</button>
+     <button class="btn b-ghost" onclick="ack('${p.id}','unavailable')">${t("Unavailable","Nav pieejams")}</button></div>
+    <div class="pg-sub"><button class="pg-mute" onclick="quiet()">${ic("bell")} ${t("Silence","Klusums")}</button><span>${t("Sent by","Nosūtīja")} ${esc(p.createdBy||"SGRK")}</span></div>
+   </div></div>`;
+  o.classList.add("on");}
+function hideAlarm(){const o=document.getElementById("pgOv");o.classList.remove("on");o.innerHTML="";PGC=null;quiet();}
+window.pickEta=(b,v)=>{const e=document.getElementById("etaChips");if(!e)return;e.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b));e.dataset.eta=v;};
+window.ack=async(id,a)=>{const eta=a==="responding"?((document.getElementById("etaChips")||{}).dataset||{}).eta||"":"";
+  if(id!=="__test"){try{await api("/api/pages/"+id+"/ack",{method:"POST",body:JSON.stringify({ack:a,eta})});}catch(e){toast(e.message);return;}}
+  hideAlarm();haptic([60]);
+  toast(a==="responding"?t("Acknowledged — RESPONDING","Apstiprināts — REAĢĒJU")+(eta?" · "+eta+"′":""):t("Marked unavailable.","Atzīmēts kā nepieejams."));
+  refresh();};
+async function pagerTick(){if(!ME)return;let inbox=[];try{inbox=await api("/api/pages/inbox");}catch(e){return;}
+  if(PGC){const cur=inbox.find(p=>String(p.id)===String(PGC.id));
+    if(!cur||(cur.my&&cur.my.ack))hideAlarm();else return;}
+  const pend=inbox.filter(p=>!(p.my&&p.my.ack))
+    .sort((a,b)=>(b.priority==="emergency")-(a.priority==="emergency")||new Date(b.createdAt)-new Date(a.createdAt));
+  for(const p of pend){const key=p.id+":"+((p.my&&p.my.nudge)||0);
+    if(ALARMED.has(key))continue;ALARMED.add(key);
+    showAlarm(p);tone(p.priority);haptic([300,120,300,120,600]);
+    nativeNotify("SGRK "+priL(p.priority)+" · "+p.title,(p.location?p.location+" — ":"")+(p.message||""));
+    api("/api/pages/"+p.id+"/seen",{method:"POST"}).catch(()=>{});break;}}
+window.testPager=()=>{armAudio();
+  showAlarm({id:"__test",title:t("Pager test — no action needed","Peidžera tests"),type:"drill",priority:"priority",
+    location:"SGRK",message:t("Tone, vibration and display check.","Signāla, vibrācijas un displeja pārbaude."),createdBy:"SGRK",createdAt:new Date().toISOString()});
+  tone("priority");haptic([250,140,250]);setTimeout(()=>{if(PGC&&PGC.id==="__test")hideAlarm();},6000);return false;};
+
+/* ---------- real-time sync ---------- */
+let SSE=null,POLL=null,DEMO_BC=null,RT=null;
+function demoEmit(type){ if(DEMO_BC){ try{DEMO_BC.postMessage({type});}catch(e){} } onEvent(type); }
+function onEvent(type){ if(type==="page")pagerTick(); clearTimeout(RT); RT=setTimeout(refresh,200); setLive(true); }
+function setLive(on){ const d=document.getElementById("liveDot");
+  d.classList.toggle("on",!!on); document.getElementById("liveTxt").textContent=on?(DEMO()?"DEMO · LIVE":"LIVE"):t("OFFLINE","BEZSAISTĒ"); }
+function startSync(){
+  stopSync();
+  if(DEMO()){ try{ DEMO_BC=new BroadcastChannel("sgrkField"); DEMO_BC.onmessage=e=>{ DB=null;dbLoad(); onEvent(e.data.type); }; }catch(e){}
+    POLL=setInterval(pagerTick,5000); setLive(true); pagerTick(); return; }
+  if(window.EventSource&&TOKEN){
+    try{ SSE=new EventSource(CFG.server.replace(/\/$/,"")+"/api/events?token="+encodeURIComponent(TOKEN));
+      SSE.onopen=()=>setLive(true); SSE.onerror=()=>setLive(false);
+      ["page","callout","op","training","ann","doc","member"].forEach(tp=>SSE.addEventListener(tp,()=>onEvent(tp)));
+    }catch(e){ SSE=null; } }
+  POLL=setInterval(pagerTick,SSE?45000:12000);
+  pagerTick();
+}
+function stopSync(){ if(SSE){try{SSE.close();}catch(e){}SSE=null;} if(POLL){clearInterval(POLL);POLL=null;} if(DEMO_BC){try{DEMO_BC.close();}catch(e){}DEMO_BC=null;} setLive(false); }
+
+/* ---------- shell: toast / sheet / tabs / router ---------- */
+let TO=null;function toast(m){const e=document.getElementById("toast");e.textContent=m;e.classList.add("on");clearTimeout(TO);TO=setTimeout(()=>e.classList.remove("on"),2600);}
+function openSheet(title,html){document.getElementById("shTitle").innerHTML=title;document.getElementById("shBody").innerHTML=html;
+  document.getElementById("sheetBg").classList.add("on");document.getElementById("sheet").classList.add("on");}
+window.closeSheet=()=>{document.getElementById("sheetBg").classList.remove("on");document.getElementById("sheet").classList.remove("on");};
+let TAB="home";
+const TABS=[["home","Home","Sākums","home"],["ops","Ops","Oper.","target"],["pager","Pager","Peidž.","radio"],["train","Training","Mācības","cal"],["more","More","Vairāk","more"]];
+function drawTabs(){document.getElementById("tabs").innerHTML=TABS.map(x=>
+  x[0]==="pager"
+  ?`<button class="pgr ${TAB==="pager"?"on":""}" onclick="go('pager')"><span class="ring">${ic("radio")}</span><span>${t(x[1],x[2])}</span></button>`
+  :`<button class="${TAB===x[0]?"on":""}" onclick="go('${x[0]}')">${ic(x[3])}<span>${t(x[1],x[2])}</span></button>`).join("");}
+window.go=v=>{TAB=v;haptic([15]);draw();};
+async function refresh(){ if(ME) await draw(); }
+function barSub(){document.getElementById("barSub").textContent=
+  (ME?ME.name:"")+" · "+(ME&&ME.isStaff?t("STAFF","PERSONĀLS"):t("MEMBER","BIEDRS"))+(DEMO()?" · DEMO":"");}
+
+/* ---------- view helpers ---------- */
+const READY=[["ready","Available","Pieejams"],["oncall","On call","Dežūrā"],["away","Unavailable","Nav pieejams"]];
+const readyL=k=>{const x=READY.find(r=>r[0]===k)||READY[0];return t(x[1],x[2]);};
+window.setReady=async v=>{try{await api("/api/me/readiness",{method:"PUT",body:JSON.stringify({readiness:v})});ME.profile.readiness=v;haptic([20]);toast(t("Readiness:","Gatavība:")+" "+readyL(v));draw();}catch(e){toast(e.message);}};
+const opPill=s=>s==="active"?`<span class="pill p-bad"><span class="d"></span>${t("ACTIVE","AKTĪVA")}</span>`:s==="standby"?`<span class="pill p-warn"><span class="d"></span>${t("STANDBY","GAIDSTĀVE")}</span>`:`<span class="pill p-dim">${t("CLOSED","SLĒGTA")}</span>`;
+const stPill=r=>r.ack==="responding"?`<span class="st resp">${t("RESPONDING","REAĢĒ")}${r.eta?" · "+r.eta+"′":""}</span>`
+  :r.ack==="unavailable"?`<span class="st unav">${t("Unavail.","Nav pieej.")}</span>`
+  :r.seenAt?`<span class="st seen">${t("Seen","Redzēts")}</span>`:`<span class="st pend">${t("Paged","Izsaukts")}</span>`;
+
+/* ---------- screens ---------- */
+async function vHome(){
+  const [cos,inbox,trs,ann]=await Promise.all([api("/api/callouts").catch(()=>[]),api("/api/pages/inbox").catch(()=>[]),api("/api/trainings").catch(()=>[]),api("/api/announcements").catch(()=>[])]);
+  const openCO=cos.filter(c=>c.status==="open");
+  const mine=trs.filter(s=>s.mine&&new Date(s.date)>=new Date()).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const myPend=inbox.filter(p=>!(p.my&&p.my.ack)).length;
+  const rd=ME.profile.readiness||"ready";
+  return `<div class="htitle">${t("Good day,","Sveiki,")} ${esc(ME.name.split(" ")[0])}.</div>
+  <div class="hsub">${esc(ME.profile.rank||"")}${ME.isStaff?" · "+t("Staff","Personāls"):""}</div>
+  ${myPend?`<div class="card gold" style="border-left:4px solid var(--crimson)"><div class="row">${ic("bell")}<div class="grow"><b>${myPend} ${t("page(s) awaiting your acknowledgement","izsaukums(-i) gaida apstiprinājumu")}</b></div><button class="btn b-red b-sm" onclick="pagerTick()">${t("OPEN","ATVĒRT")}</button></div></div>`:""}
+  <div class="sec">${t("My readiness","Mana gatavība")}</div>
+  <div class="seg">${READY.map(o=>`<button class="${rd===o[0]?"on":""}" onclick="setReady('${o[0]}')"><span class="rd rd-${o[0]}"></span>${readyL(o[0])}</button>`).join("")}</div>
+  <div class="note" style="margin-top:10px">${ic("radio")}<span>${ARMED?t("Pager armed — full-screen alarm with tone on this device.","Peidžeris aktivizēts — pilnekrāna trauksme ar signālu šajā ierīcē."):t("Tap “Test pager” once to arm the alert tone (browser rule).","Pieskaries “Testēt peidžeri”, lai aktivizētu signālu.")} <a onclick="testPager()">${t("Test pager","Testēt peidžeri")}</a></span></div>
+  ${openCO.length?`<div class="sec">${t("Active callouts","Aktīvie izsaukumi")}</div>`+openCO.map(c=>`
+    <div class="card gold"><div class="row"><div class="grow"><b>${esc(c.title)}</b><div style="color:var(--mute);font-size:12.5px;margin-top:2px">${esc(c.message||"")}</div></div>${c.level==="urgent"?'<span class="pill p-bad">URGENT</span>':""}</div>
+    <div class="btnrow" style="margin-top:12px">${c.myAnswer?`<span class="pill ${c.myAnswer==="responding"?"p-ok":"p-dim"}" style="flex:1;justify-content:center">${c.myAnswer==="responding"?t("You are responding","Tu reaģē"):t("Marked unavailable","Nav pieejams")}</span>`
+      :`<button class="btn b-teal b-sm" onclick="coResp('${c.id}','responding')">${t("I'm responding","Reaģēju")}</button><button class="btn b-ghost b-sm" onclick="coResp('${c.id}','unavailable')">${t("Unavailable","Nav pieejams")}</button>`}
+      <span class="pill p-dim">${ic("team")} ${c.counts.responding}</span></div></div>`).join(""):""}
+  ${mine.length?`<div class="sec">${t("My next training","Nākamās mācības")}</div>
+   <div class="item" onclick="go('train')"><div class="ic">${ic("cal")}</div><div class="bd"><b>${esc(mine[0].title)}</b><span>${when(mine[0].date)} · ${esc(mine[0].loc)}</span></div>${ic("chev")}</div>`:""}
+  <div class="sec">${t("Announcements","Paziņojumi")}</div>
+  <div class="list">${ann.slice(0,3).map(a=>`<div class="item"><div class="ic">${ic("bell")}</div><div class="bd"><b>${esc(a.title)}</b><span>${esc(a.body)}</span></div></div>`).join("")||`<div class="empty">${ic("bell")}<div>${t("No announcements.","Nav paziņojumu.")}</div></div>`}</div>`;
+}
+async function vOps(){
+  const ops=await api("/api/operations").catch(()=>[]);
+  return `<div class="htitle">${t("Operations","Operācijas")}</div><div class="hsub">${t("Live missions and standby tasks","Aktīvās misijas un gaidstāve")}</div>
+  <div class="list">${ops.map(o=>`<div class="item" onclick="openOp('${o.id}')"><div class="ic">${ic("target")}</div>
+    <div class="bd"><b>${esc(o.title)}</b><span>${esc(o.location||"")} · ${(o.responderCount!=null?o.responderCount:(o.responders||[]).length)} ${t("responders","reaģētāji")}</span></div>
+    <div class="tr">${opPill(o.status)}</div></div>`).join("")||`<div class="empty">${ic("target")}<div>${t("No operations.","Nav operāciju.")}</div></div>`}</div>`;
+}
+window.openOp=async id=>{
+  const o=await api("/api/operations/"+id).catch(()=>null); if(!o)return;
+  openSheet(esc(o.title),`
+   <div class="row" style="margin-bottom:10px">${opPill(o.status)}<span style="color:var(--mute);font-size:12.5px">${t("since","kopš")} ${when(o.startedAt)}</span></div>
+   ${o.summary?`<p style="font-size:14px;margin-bottom:12px">${esc(o.summary)}</p>`:""}
+   ${o.location?`<a class="btn b-line" style="margin-bottom:14px" href="https://maps.google.com/?q=${o.lat||""},${o.lng||""}" target="_blank">${ic("pin")} ${esc(o.location)} — ${t("open map","atvērt karti")}</a>`:""}
+   <div class="sec">${t("Responders","Reaģētāji")} (${(o.responders||[]).length})</div>
+   ${(o.responders||[]).map(r=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line-2)"><div class="grow"><b style="font-size:14px">${esc(r.name)}</b><div style="color:var(--mute);font-size:12px">${esc(r.rank||"")}</div></div><span class="pill p-dim">${esc(r.role||"responder")}</span></div>`).join("")||`<div class="empty">${t("None assigned yet.","Vēl nav norīkots.")}</div>`}
+   <div class="sec">${t("Operation log","Operācijas žurnāls")}</div>
+   ${(o.log||[]).map(l=>`<div style="padding:9px 0;border-bottom:1px solid var(--line-2)"><div style="font-size:13.5px">${esc(l.entry)}</div><div style="color:var(--mute-2);font-size:11px;margin-top:3px">${esc(l.author)} · ${when(l.date)}</div></div>`).join("")||`<div class="empty">${t("No entries.","Nav ierakstu.")}</div>`}
+   ${ME.isStaff?`<div class="divider"></div><div class="field"><label>${t("Add log entry","Pievienot ierakstu")}</label><textarea id="opEntry" rows="2"></textarea></div>
+   <button class="btn b-gold" onclick="addLog('${o.id}')">${t("Post to log","Publicēt žurnālā")}</button>`:""}`);
+};
+window.addLog=async id=>{const e=document.getElementById("opEntry");if(!e.value.trim())return;
+  try{await api("/api/admin/operations/"+id+"/log",{method:"POST",body:JSON.stringify({entry:e.value.trim()})});closeSheet();toast(t("Log entry posted.","Ieraksts publicēts."));}catch(x){toast(x.message);}};
+window.coResp=async(id,a)=>{try{await api("/api/callouts/"+id+"/respond",{method:"POST",body:JSON.stringify({answer:a})});haptic([40]);toast(a==="responding"?t("Marked as responding.","Atzīmēts kā reaģē."):t("Marked unavailable.","Atzīmēts kā nepieejams."));draw();}catch(e){toast(e.message);}};
+async function vTrain(){
+  const trs=await api("/api/trainings").catch(()=>[]);
+  const up=trs.filter(s=>new Date(s.date)>=new Date()).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  return `<div class="htitle">${t("Training","Mācības")}</div><div class="hsub">${t("Upcoming sessions — tap to register","Gaidāmās nodarbības — pieskaries, lai reģistrētos")}</div>
+  <div class="list">${up.map(s=>`<div class="item"><div class="ic">${ic("cal")}</div>
+   <div class="bd"><b>${esc(s.title)}</b><span>${when(s.date)} · ${esc(s.loc)} · ${s.booked||s.reg&&s.reg.length||0}/${s.cap}</span></div>
+   <div class="tr">${s.mine?`<button class="btn b-ghost b-sm" onclick="reg('${s.id}',false)">${t("Cancel","Atcelt")}</button>`:`<button class="btn b-gold b-sm" onclick="reg('${s.id}',true)">${t("Register","Reģistrēties")}</button>`}</div></div>`).join("")||`<div class="empty">${ic("cal")}<div>${t("No upcoming trainings.","Nav gaidāmu mācību.")}</div></div>`}</div>`;
+}
+window.reg=async(id,on)=>{try{ if(on)await api("/api/registrations",{method:"POST",body:JSON.stringify({trainingId:id})});
+  else await api("/api/registrations/"+id,{method:"DELETE"});
+  haptic([25]);toast(on?t("Registered — see you there!","Reģistrēts!"):t("Booking cancelled.","Rezervācija atcelta."));draw();}catch(e){toast(e.message);}};
+
+/* ---------- pager screen (member history + staff dispatch) ---------- */
+async function vPager(){
+  const inbox=await api("/api/pages/inbox").catch(()=>[]);
+  let staffBlock="";
+  if(ME.isStaff){
+    const pages=await api("/api/admin/pages").catch(()=>[]);
+    staffBlock=`<div class="sec">${t("Dispatch console","Dispečera konsole")}</div>
+    <button class="btn b-gold" onclick="sendPageForm()" style="margin-bottom:12px">${ic("bell")} ${t("SEND PAGE","SŪTĪT IZSAUKUMU")}</button>
+    <div class="list">${pages.map(p=>{const n=p.counts;const pend=n.targets-n.responding-n.unavailable;
+      return `<div class="item" onclick="board('${p.id}','${esc(p.title).replace(/'/g,"&#39;")}')">
+        <div class="ic" style="${p.priority==="emergency"?"background:rgba(168,39,62,.18);color:#ff8aa0":""}">${ic("radio")}</div>
+        <div class="bd"><b>${esc(p.title)}</b><span>${priL(p.priority)} · ${when(p.createdAt)} · ${p.status==="open"?t("OPEN","ATVĒRTS"):t("STOOD DOWN","ATSAUKTS")}</span></div>
+        <div class="tr"><span class="st resp">${n.responding}/${n.targets}</span>${pend&&p.status==="open"?`<div style="font-size:10px;color:#ff8aa0;margin-top:3px">${pend} ${t("no ans.","bez atb.")}</div>`:""}</div></div>`;}).join("")
+      ||`<div class="empty">${ic("radio")}<div>${t("No pages sent yet.","Vēl nav izsaukumu.")}</div></div>`}</div>`;
+  }
+  return `<div class="htitle">${t("Pager","Peidžeris")}</div>
+  <div class="hsub">${t("Tone-out alerts with one-tap acknowledgement","Trauksmes ar viena pieskāriena apstiprinājumu")}</div>
+  <div class="kgrid">
+    <div class="kpi"><div class="k">${t("Status","Statuss")}</div><div class="v" style="font-size:16px;color:${ARMED?"var(--teal)":"var(--gold)"}">${ARMED?t("ARMED","AKTĪVS"):t("TAP TO ARM","AKTIVIZĒT")}</div><div class="d">${t("Tone on this device","Signāls šajā ierīcē")}</div></div>
+    <div class="kpi"><div class="k">${t("Awaiting me","Gaida mani")}</div><div class="v">${inbox.filter(p=>!(p.my&&p.my.ack)).length}</div><div class="d">${t("Unacknowledged pages","Neapstiprināti izsaukumi")}</div></div>
+  </div>
+  <button class="btn b-line" style="margin-top:12px" onclick="testPager()">${ic("gear")} ${t("Test pager (tone + vibration)","Testēt peidžeri")}</button>
+  ${staffBlock}
+  <div class="sec">${t("My pages","Mani izsaukumi")}</div>
+  <div class="list">${inbox.map(p=>`<div class="item" ${!(p.my&&p.my.ack)?`onclick="pagerTick()"`:""}>
+    <div class="ic">${ic("bell")}</div><div class="bd"><b>${esc(p.title)}</b><span>${priL(p.priority)} · ${when(p.createdAt)}</span></div>
+    <div class="tr">${stPill(p.my||{})}</div></div>`).join("")||`<div class="empty">${ic("bell")}<div>${t("No open pages for you.","Nav atvērtu izsaukumu.")}</div></div>`}</div>
+  ${DEMO()?`<div class="note" style="margin-top:14px">${ic("eye")}<span>${t("PC demo tip: open this file in a second browser tab, log in as","PC demo: atver šo failu otrā cilnē, pieslēdzies kā")} <b>jana@sgrk.lv / demo1234</b> ${t("and send a page from this admin tab — the other tab alarms instantly.","un sūti izsaukumu no šīs cilnes — otra cilne saņem trauksmi uzreiz.")}</span></div>`:""}`;
+}
+window.sendPageForm=async()=>{
+  const [ops,members]=await Promise.all([api("/api/operations").catch(()=>[]),api("/api/admin/members").catch(()=>[])]);
+  const cands=DEMO()?Object.values(dbLoad().users).filter(x=>x.active):members;
+  const dutyN=cands.filter(m=>onDutyNow(m)).length;
+  openSheet(t("Send page","Sūtīt izsaukumu"),`
+   <div class="field"><label>${t("Incident title","Notikuma nosaukums")} *</label><input id="pgT" placeholder="${t("e.g. Missing hiker — Līgatne","piem. Pazudis cilvēks — Līgatne")}"></div>
+   <div class="frow"><div class="field"><label>${t("Type","Tips")}</label><select id="pgTy">${TYPES.map(p=>`<option value="${p[0]}">${t(p[1],p[2])}</option>`).join("")}</select></div>
+   <div class="field"><label>${t("Priority","Prioritāte")}</label><select id="pgP"><option value="routine">${priL("routine")}</option><option value="priority" selected>${priL("priority")}</option><option value="emergency">${priL("emergency")}</option></select></div></div>
+   <div class="field"><label>${t("Location","Vieta")}</label><input id="pgL"></div>
+   <div class="field"><label>${t("Message","Ziņa")}</label><textarea id="pgM" rows="2"></textarea></div>
+   <div class="field"><label>${t("Link operation","Saistīt operāciju")}</label><select id="pgO"><option value="">${t("None","Nav")}</option>${ops.filter(o=>o.status!=="closed").map(o=>`<option value="${o.id}">${esc(o.title)}</option>`).join("")}</select></div>
+   <div class="field"><label>${t("Page who","Kam sūtīt")}</label>
+    <label class="tgt on"><input type="radio" name="pm" value="duty" checked onchange="pgPick(this)"><span><b>${t("On duty now","Šobrīd dežūrā")} (${dutyN})</b><span>${t("Readiness + availability matched to the clock","Gatavība + pieejamība pēc pulksteņa")}</span></span></label>
+    <label class="tgt"><input type="radio" name="pm" value="all" onchange="pgPick(this)"><span><b>${t("Everyone","Visi")} (${cands.length})</b><span>${t("Every active account","Visi aktīvie konti")}</span></span></label>
+    <label class="tgt"><input type="radio" name="pm" value="select" onchange="pgPick(this)"><span><b>${t("Pick members","Izvēlēties")}</b><span>${t("Hand-pick recipients","Izvēlies saņēmējus")}</span></span></label>
+    <div id="pgPickW" class="picker hide">${cands.map(m=>`<label><input type="checkbox" value="${esc(String(m.id))}"><span style="flex:1"><b style="font-size:13.5px">${esc(m.name)}</b><div style="color:var(--mute);font-size:11px">${esc(m.rank||"")}</div></span><span class="duty ${onDutyNow(m)?"":"off"}"><span class="d"></span>${onDutyNow(m)?t("On duty","Dežūrā"):t("Off","Nav")}</span></label>`).join("")}</div></div>
+   <button class="btn b-red" onclick="doSendPage()">${ic("bell")} ${t("SEND PAGE","SŪTĪT IZSAUKUMU")}</button>`);
+};
+window.pgPick=inp=>{document.querySelectorAll(".tgt").forEach(l=>l.classList.toggle("on",l.contains(inp)));
+  document.getElementById("pgPickW").classList.toggle("hide",inp.value!=="select");};
+window.doSendPage=async()=>{
+  const v=id=>document.getElementById(id).value;
+  if(!v("pgT").trim()){toast(t("Title is required.","Nepieciešams nosaukums."));return;}
+  const mode=document.querySelector('input[name="pm"]:checked').value;
+  const ids=[...document.querySelectorAll("#pgPickW input:checked")].map(b=>b.value);
+  if(mode==="select"&&!ids.length){toast(t("Pick at least one member.","Izvēlies vismaz vienu."));return;}
+  try{const r=await api("/api/admin/pages",{method:"POST",body:JSON.stringify({title:v("pgT").trim(),type:v("pgTy"),priority:v("pgP"),location:v("pgL").trim(),message:v("pgM").trim(),opId:v("pgO")||null,mode,spec:"",ids})});
+    closeSheet();haptic([60]);toast(t("Page sent to","Nosūtīts")+" "+r.targets+" "+t("people.","cilvēkiem."));draw();}catch(e){toast(e.message);}};
+window.board=async(id,title)=>{
+  const rows=await api("/api/admin/pages/"+id+"/board").catch(()=>[]);
+  const r=rows.filter(x=>x.ack==="responding").length,un=rows.filter(x=>x.ack==="unavailable").length,pe=rows.length-r-un;
+  openSheet(t("Accountability","Uzskaite")+" — "+title,`
+   <div class="row" style="margin-bottom:12px;gap:8px"><span class="st resp">${r} ${t("resp.","reaģē")}</span><span class="st unav">${un}</span><span class="st pend">${pe} ${t("no ans.","bez atb.")}</span></div>
+   ${rows.map(x=>`<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line-2)"><div class="grow"><b style="font-size:14px">${esc(x.name)}</b><div style="color:var(--mute);font-size:11.5px">${esc(x.rank)}${x.phone?" · "+esc(x.phone):""}</div></div>${stPill(x)}</div>`).join("")}
+   <div class="btnrow" style="margin-top:14px">
+    <button class="btn b-gold b-sm" onclick="rePg('${id}')">${ic("bell")} ${t("Re-page","Atkārtot")}</button>
+    <button class="btn b-ghost b-sm" onclick="sdPg('${id}')">${ic("x")} ${t("Stand down","Atsaukt")}</button></div>`);
+};
+window.rePg=async id=>{try{const r=await api("/api/admin/pages/"+id+"/repage",{method:"POST"});toast(t("Re-paged","Atkārtoti")+" "+r.repaged+".");closeSheet();draw();}catch(e){toast(e.message);}};
+window.sdPg=async id=>{try{await api("/api/admin/pages/"+id+"/standdown",{method:"POST"});toast(t("Stood down.","Atsaukts."));closeSheet();draw();}catch(e){toast(e.message);}};
+
+/* ---------- more ---------- */
+async function vMore(){
+  const rows=[
+   ["team",ic("team"),t("Team directory","Komandas saraksts")],
+   ["docs",ic("doc"),t("Documents","Dokumenti")],
+   ["profile",ic("user"),t("My profile","Mans profils")],
+   ME.isStaff?["reports",ic("medal"),t("Reports","Atskaites")]:null,
+   ["lang",ic("glb"),t("Language: English","Valoda: Latviešu")],
+   ["server",ic("key"),DEMO()?t("Mode: On-device demo","Režīms: Demo"):t("Server: ","Serveris: ")+CFG.server.replace(/^https?:\/\//,"")],
+   ["test",ic("radio"),t("Test pager","Testēt peidžeri")],
+  ].filter(Boolean);
+  return `<div class="htitle">${t("More","Vairāk")}</div><div class="hsub">SGRK Field · ${t("So Others May Live","So Others May Live")}</div>
+  <div class="list">${rows.map(r=>`<div class="item" onclick="moreTap('${r[0]}')"><div class="ic">${r[1]}</div><div class="bd"><b>${r[2]}</b></div>${ic("chev")}</div>`).join("")}</div>
+  <button class="btn b-ghost" style="margin-top:18px" onclick="logout()">${ic("out")} ${t("Sign out","Iziet")}</button>
+  <div style="text-align:center;color:var(--mute-2);font-family:var(--mono);font-size:10px;letter-spacing:.18em;margin-top:18px">SGRK FIELD v1 · INFO@SGRK.LV</div>`;
+}
+window.moreTap=async k=>{
+  if(k==="lang"){LANG=LANG==="en"?"lv":"en";CFG.lang=LANG;ls.set("sgrkField_cfg",CFG);drawTabs();draw();return;}
+  if(k==="test"){testPager();return;}
+  if(k==="server"){logout(true);return;}
+  if(k==="team"){const ms=await api("/api/admin/members").catch(()=>null);
+    const list=ms||(DEMO()?Object.values(dbLoad().users).filter(x=>!x.isStaff):[]);
+    openSheet(t("Team directory","Komandas saraksts"),list.map(x=>`<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line-2)"><div class="grow"><b style="font-size:14px">${esc(x.name)}</b><div style="color:var(--mute);font-size:12px">${esc(x.rank||"")}${x.phone?" · "+esc(x.phone):""}</div></div><span class="duty ${onDutyNow(x)?"":"off"}"><span class="d"></span>${onDutyNow(x)?t("On duty","Dežūrā"):t("Off","Nav")}</span></div>`).join("")||`<div class="empty">${t("Visible to staff.","Redzams personālam.")}</div>`);return;}
+  if(k==="docs"){const ds=await api("/api/documents").catch(()=>[]);
+    openSheet(t("Documents","Dokumenti"),ds.map(d=>`<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line-2)"><div class="ic" style="width:34px;height:34px;border-radius:9px;background:var(--gold-soft);color:var(--gold);display:grid;place-items:center">${ic("doc")}</div><div class="grow"><b style="font-size:14px">${esc(d.title)}</b><div style="color:var(--mute);font-size:11.5px">${esc(d.category)} · ${esc(d.meta||"")}</div></div>${d.file_name?`<button class="btn b-line b-sm" onclick="dlDoc('${d.id}','${esc(d.file_name)}')">${ic("dl")}</button>`:""}</div>`).join("")+`<div class="note" style="margin-top:12px">${ic("doc")}<span>${t("Uploading and managing files is done in the member portal.","Failu augšupielāde notiek biedru portālā.")}</span></div>`);return;}
+  if(k==="profile"){const p=ME.profile;
+    openSheet(t("My profile","Mans profils"),`
+     <div class="field"><label>${t("Phone","Tālrunis")}</label><input id="prP" value="${esc(p.phone||"")}"></div>
+     <div class="field"><label>${t("Availability","Pieejamība")}</label><select id="prA">${["Weekends","Weekdays","Evenings","On-call 24/7","Limited"].map(a=>`<option ${p.availability===a?"selected":""}>${a}</option>`).join("")}</select></div>
+     <div class="field"><label>${t("Location","Vieta")}</label><input id="prL" value="${esc(p.location||"")}"></div>
+     <button class="btn b-gold" onclick="saveProf()">${t("Save","Saglabāt")}</button>`);return;}
+  if(k==="reports"){const ms=await api("/api/admin/members").catch(()=>[]);
+    const act=ms.filter(x=>x.active!==false);const rd={ready:0,oncall:0,away:0};
+    act.forEach(x=>rd[["ready","oncall","away"].includes(x.readiness)?x.readiness:"ready"]++);
+    const mx=Math.max(1,...Object.values(rd));
+    openSheet(t("Reports","Atskaites"),`
+     <div class="kgrid"><div class="kpi"><div class="k">${t("Members","Biedri")}</div><div class="v">${ms.length}</div></div>
+     <div class="kpi"><div class="k">${t("On duty now","Dežūrā")}</div><div class="v">${act.filter(m=>onDutyNow(m)).length}</div></div></div>
+     <div class="sec">${t("Readiness","Gatavība")}</div>
+     <div class="bars">${["ready","oncall","away"].map(k2=>`<div class="bar"><span>${readyL(k2)}</span><span class="tr"><span class="fl" style="width:${Math.round(rd[k2]/mx*100)}%"></span></span><span class="n">${rd[k2]}</span></div>`).join("")}</div>
+     <div class="note" style="margin-top:14px">${ic("medal")}<span>${t("Full statistics and CSV exports live in the staff portal.","Pilna statistika un CSV — personāla portālā.")}</span></div>`);return;}
+};
+window.saveProf=async()=>{const v=id=>document.getElementById(id).value;
+  try{await api("/api/me/profile",{method:"PUT",body:JSON.stringify({phone:v("prP"),availability:v("prA"),location:v("prL")})});
+   ME.profile.phone=v("prP");ME.profile.availability=v("prA");ME.profile.location=v("prL");
+   closeSheet();toast(t("Profile saved.","Profils saglabāts."));}catch(e){toast(e.message);}};
+window.dlDoc=async(id,name)=>{
+  try{const r=await fetch(CFG.server.replace(/\/$/,"")+"/api/documents/"+id+"/file",{headers:{Authorization:"Bearer "+TOKEN}});
+   if(!r.ok)throw new Error(t("No file attached yet.","Vēl nav faila."));
+   const b=await r.blob();const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;a.click();
+   setTimeout(()=>URL.revokeObjectURL(u),4000);}catch(e){toast(e.message);}};
+
+/* ---------- gate (connect + login) ---------- */
+function crest(){return `<svg class="crest" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0E1936" stroke="#C8A84B" stroke-width="14"/><path d="M256 96l118 40v106c0 82-50 138-118 163-68-25-118-81-118-163V136l118-40z" fill="none" stroke="#C8A84B" stroke-width="22" stroke-linejoin="round"/><path d="M256 172v120M204 232h104" stroke="#C8A84B" stroke-width="26" stroke-linecap="round"/></svg>`;}
+function gateConnect(){
+  document.getElementById("gate").innerHTML=`<div class="box">${crest()}
+   <h1>SGRK FIELD</h1><div class="motto">SO OTHERS MAY LIVE</div>
+   <div class="card gold">
+    <div class="field"><label>${t("Platform server","Platformas serveris")}</label><input id="srv" value="${esc(CFG.server)}" autocapitalize="off"></div>
+    <button class="btn b-gold" onclick="connectLive()">${ic("shield")} ${t("Connect","Pieslēgties")}</button>
+    <div class="divider"></div>
+    <button class="btn b-line" onclick="connectDemo()">${ic("eye")} ${t("Explore on-device demo","Izmēģināt demo")}</button>
+    <div class="hint" style="margin-top:10px;text-align:center;color:var(--mute-2);font-size:11.5px">${t("Demo runs entirely on this device with sample data — perfect for testing on a PC.","Demo darbojas tikai šajā ierīcē ar parauga datiem.")}</div>
+   </div></div>`;
+}
+window.connectLive=async()=>{const s=document.getElementById("srv").value.trim().replace(/\/$/,"");
+  if(!/^https?:\/\//.test(s)){toast(t("Enter a full https:// address.","Ievadi pilnu https:// adresi."));return;}
+  try{const r=await fetch(s+"/api/health",{cache:"no-store"});if(!r.ok)throw 0;}
+  catch(e){toast(t("Server not reachable.","Serveris nav sasniedzams."));return;}
+  CFG.server=s;CFG.mode="live";ls.set("sgrkField_cfg",CFG);gateLogin();};
+window.connectDemo=()=>{CFG.mode="demo";ls.set("sgrkField_cfg",CFG);dbLoad();gateLogin();};
+function gateLogin(){
+  document.getElementById("gate").innerHTML=`<div class="box">${crest()}
+   <h1>SGRK FIELD</h1><div class="motto">${DEMO()?t("ON-DEVICE DEMO","DEMO REŽĪMS"):esc(CFG.server.replace(/^https?:\/\//,""))}</div>
+   <div class="card gold">
+    <div class="field"><label>${t("Email or username","E-pasts vai lietotājvārds")}</label><input id="lgE" autocapitalize="off" autofocus></div>
+    <div class="field"><label>${t("Password","Parole")}</label><input id="lgP" type="password"></div>
+    <button class="btn b-gold" onclick="doLogin()">${ic("user")} ${t("Log in","Pieslēgties")}</button>
+    ${DEMO()?`<div class="divider"></div><div class="btnrow">
+      <button class="btn b-line b-sm" onclick="quick('admin')">${t("Admin demo","Admin demo")}</button>
+      <button class="btn b-line b-sm" onclick="quick('member')">${t("Member demo","Biedra demo")}</button></div>`:""}
+    <button class="btn b-ghost b-sm" style="margin-top:12px;width:100%" onclick="CFG.mode=null;ls.set('sgrkField_cfg',CFG);gateConnect()">${t("← Change server / mode","← Mainīt serveri")}</button>
+   </div></div>`;
+}
+window.quick=k=>{document.getElementById("lgE").value=k==="admin"?"admin":"jana@sgrk.lv";
+  document.getElementById("lgP").value=k==="admin"?"admin123":"demo1234";doLogin();};
+window.doLogin=async()=>{
+  const e=document.getElementById("lgE").value.trim(),p=document.getElementById("lgP").value;
+  try{const d=await api("/api/auth/login",{method:"POST",body:JSON.stringify({email:e,password:p})});
+    TOKEN=d.token;ls.set("sgrkField_token",TOKEN);ME=d.user;enter();}
+  catch(x){toast(x.message);}};
+window.logout=(toGate)=>{stopSync();hideAlarm();TOKEN=null;ME=null;ls.del("sgrkField_token");
+  if(DEMO()){const db=dbLoad();db.session=null;dbSave();}
+  if(toGate===true){CFG.mode=null;ls.set("sgrkField_cfg",CFG);}
+  document.getElementById("bar").classList.add("hide");document.getElementById("view").classList.add("hide");
+  document.getElementById("tabs").classList.add("hide");document.getElementById("gate").classList.remove("hide");
+  CFG.mode?gateLogin():gateConnect();};
+function enter(){
+  document.getElementById("gate").classList.add("hide");
+  document.getElementById("bar").classList.remove("hide");
+  document.getElementById("view").classList.remove("hide");
+  document.getElementById("tabs").classList.remove("hide");
+  barSub();drawTabs();TAB="home";draw();startSync();askPerms();}
+async function askPerms(){try{ if(Cap.LocalNotifications) await Cap.LocalNotifications.requestPermissions();
+  else if(("Notification" in window)&&Notification.permission==="default") Notification.requestPermission(); }catch(e){}}
+
+/* ---------- render ---------- */
+const VIEWS={home:vHome,ops:vOps,pager:vPager,train:vTrain,more:vMore};
+let DRAWING=false;
+async function draw(){ if(DRAWING)return; DRAWING=true;
+  try{ const fn=VIEWS[TAB]||vHome; document.getElementById("view").innerHTML=await fn(); drawTabs(); barSub(); }
+  catch(e){ document.getElementById("view").innerHTML=`<div class="empty">${esc(e.message||e)}</div>`; }
+  DRAWING=false; }
+
+/* ---------- boot ---------- */
+(async function boot(){
+  if(CFG.mode==="live"&&TOKEN){
+    try{ ME=await api("/api/me"); enter(); return; }catch(e){ TOKEN=null; ls.del("sgrkField_token"); }
+  }
+  if(CFG.mode==="demo"){ const u=demoUser(); if(u){ ME=shapeMe(u); enter(); return; } gateLogin(); return; }
+  if(CFG.mode==="live"){ gateLogin(); return; }
+  gateConnect();
+})();
+/* PWA: offline shell + home-screen install (hosted contexts only) */
+if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
+}
+</script>
+</body>
+</html>
